@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Pakan Ikan Otomatis</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --text:#1c1e21; --muted:#6b7280; --line:#d9dce1; --accent:#0f766e; --danger:#b91c1c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14161a; --card:#1e2127; --text:#e8eaed; --muted:#9aa0a8; --line:#333842; --accent:#2dd4bf; --danger:#f87171; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--text); font:16px/1.4 system-ui, sans-serif; }
+  .wrap { max-width:480px; margin:0 auto; display:grid; gap:12px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; display:grid; gap:10px; }
+  .card h2 { font-size:14px; margin:0; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  label { display:grid; gap:4px; font-size:14px; color:var(--muted); }
+  input[type=number] { width:100%; padding:10px; font-size:16px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--text); }
+  button { padding:12px; font-size:16px; border:0; border-radius:8px; background:var(--accent); color:#fff; font-weight:600; }
+  @media (prefers-color-scheme: dark) { button { color:#06201c; } }
+  button.alt { background:transparent; color:var(--text); border:1px solid var(--line); }
+  button:disabled { opacity:.45; }
+  .status { font-size:14px; color:var(--muted); }
+  .status b { color:var(--text); }
+  .switch { display:flex; align-items:center; gap:10px; font-size:16px; color:var(--text); }
+  .switch input { width:22px; height:22px; }
+  #log { height:180px; overflow:auto; white-space:pre-wrap; font:13px/1.35 ui-monospace, monospace; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px; }
+  #warn { color:var(--danger); font-size:14px; display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Pakan Ikan Otomatis</h1>
+  <div id="warn">Browser ini tidak mendukung Web Bluetooth. Buka lewat Chrome di Android (bukan iPhone).</div>
+
+  <div class="card">
+    <div class="status">Status: <b id="state">belum tersambung</b></div>
+    <div class="row">
+      <button id="btnConnect">Sambung</button>
+      <button id="btnDisconnect" class="alt" disabled>Putus</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Jam</h2>
+    <div class="status">Jam HP: <b id="phoneTime">-</b></div>
+    <button id="btnTime" disabled>Sinkron jam alat dengan HP</button>
+  </div>
+
+  <div class="card">
+    <h2>Jadwal</h2>
+    <div class="row">
+      <label>Putaran per pakan
+        <input id="rot" type="number" min="0.1" max="20" step="0.1" value="1">
+      </label>
+      <label>Setiap (jam)
+        <input id="int" type="number" min="0.1" max="168" step="0.1" value="8">
+      </label>
+    </div>
+    <label class="switch"><input id="auto" type="checkbox" checked> Jadwal otomatis hidup</label>
+    <button id="btnApply" disabled>Terapkan pengaturan</button>
+  </div>
+
+  <div class="card">
+    <h2>Manual</h2>
+    <div class="row">
+      <button id="btnFeed" disabled>Beri pakan sekarang</button>
+      <button id="btnStatus" class="alt" disabled>Cek status</button>
+    </div>
+    <div class="row">
+      <button id="btnDir1" class="alt" disabled>Arah 1</button>
+      <button id="btnDir0" class="alt" disabled>Arah 0</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Log</h2>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const NUS_RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // HP -> alat
+const NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // alat -> HP
+
+let device = null, rxChar = null, txChar = null;
+let queue = Promise.resolve();
+
+const $ = id => document.getElementById(id);
+const logBox = $('log');
+const controls = ['btnTime', 'btnApply', 'btnFeed', 'btnStatus', 'btnDir1', 'btnDir0'];
+
+if (!navigator.bluetooth) $('warn').style.display = 'block';
+
+function log(text) {
+  logBox.textContent += text;
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+function setConnected(on) {
+  $('state').textContent = on ? 'tersambung ke ' + (device ? device.name : '') : 'belum tersambung';
+  $('btnConnect').disabled = on;
+  $('btnDisconnect').disabled = !on;
+  controls.forEach(id => $(id).disabled = !on);
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+function phoneNow() {
+  const d = new Date();
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+         pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+}
+setInterval(() => { $('phoneTime').textContent = phoneNow(); }, 500);
+
+// Kirim perintah satu per satu dengan jeda, karena alat memproses satu perintah per waktu
+function send(cmd) {
+  queue = queue.then(async () => {
+    if (!rxChar) return;
+    log('> ' + cmd + '\n');
+    await rxChar.writeValue(new TextEncoder().encode(cmd));
+    await new Promise(r => setTimeout(r, 450));
+  }).catch(e => log('Gagal kirim: ' + e.message + '\n'));
+  return queue;
+}
+
+async function connect() {
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'PakanIkan' }],
+      optionalServices: [NUS_SERVICE]
+    });
+    device.addEventListener('gattserverdisconnected', () => {
+      rxChar = txChar = null;
+      setConnected(false);
+      log('Terputus\n');
+    });
+    $('state').textContent = 'menyambung...';
+    const server = await device.gatt.connect();
+    const service = await server.getPrimaryService(NUS_SERVICE);
+    rxChar = await service.getCharacteristic(NUS_RX);
+    txChar = await service.getCharacteristic(NUS_TX);
+    txChar.addEventListener('characteristicvaluechanged', e => {
+      log(new TextDecoder().decode(e.target.value));
+    });
+    await txChar.startNotifications();
+    setConnected(true);
+    log('Tersambung\n');
+    send('STATUS');
+  } catch (e) {
+    log('Gagal sambung: ' + e.message + '\n');
+    setConnected(false);
+  }
+}
+
+function disconnect() {
+  if (device && device.gatt.connected) device.gatt.disconnect();
+}
+
+$('btnConnect').onclick = connect;
+$('btnDisconnect').onclick = disconnect;
+$('btnTime').onclick = () => { send('T ' + phoneNow()); send('STATUS'); };
+$('btnApply').onclick = () => {
+  send('ROT ' + $('rot').value);
+  send('INT ' + $('int').value);
+  send('AUTO ' + ($('auto').checked ? '1' : '0'));
+  send('STATUS');
+};
+$('btnFeed').onclick = () => send('FEED ' + $('rot').value);
+$('btnStatus').onclick = () => send('STATUS');
+$('btnDir1').onclick = () => send('DIR 1');
+$('btnDir0').onclick = () => send('DIR 0');
+
+setConnected(false);
+</script>
+</body>
+</html>
