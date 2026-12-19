@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>AutoFeeder</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A2230">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐟</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--abyss:#0A2230;--tide:#123A4D;--current:#1E566D;--foam:#E3F1EE;--mist:#93B7BC;--koi:#FF6A3D;--ink:#2A0E04;--sea:#6FD6B0;
+--display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;--body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--abyss);color:var(--foam);font:400 16px/1.4 var(--body);min-height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.app{max-width:460px;margin:0 auto;padding:18px 18px 40px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--foam);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font:700 24px/1.1 var(--display);margin:0}
+.chip{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mist)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--current)}
+.on .dot{background:var(--sea)}
+.link{background:none;border:0;color:var(--mist);text-decoration:underline;padding:4px;font-size:14px}
+.dial{position:relative;width:min(80vw,330px);aspect-ratio:1;margin:18px auto 10px}
+.dial svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 22%}
+.center small{color:var(--mist);font-size:14px}
+.big{font:700 clamp(30px,10vw,42px)/1.1 var(--display);font-variant-numeric:tabular-nums;margin:4px 0}
+#ticks{transform-origin:150px 150px}
+.ripples circle{fill:none;stroke:var(--koi);stroke-width:1.5;opacity:0;transform-box:fill-box;transform-origin:center}
+.feeding .ripples circle{animation:rip 2.4s ease-out infinite}
+.feeding .ripples circle:nth-child(2){animation-delay:.8s}
+.feeding .ripples circle:nth-child(3){animation-delay:1.6s}
+.feeding #ticks{animation:spin 6s linear infinite}
+@keyframes rip{0%{opacity:.7;transform:scale(.7)}100%{opacity:0;transform:scale(1.45)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.feeding .ripples circle,.feeding #ticks{animation:none}}
+.cta{display:block;width:100%;height:58px;border:0;border-radius:999px;background:var(--koi);color:var(--ink);font:700 18px var(--display)}
+.cta:disabled{background:var(--current);color:var(--mist);cursor:default}
+.hint{text-align:center;color:var(--mist);font-size:14px;margin:10px 0 20px;min-height:1.4em}
+.sheet{background:var(--tide);border-radius:24px;padding:0 18px}
+.sec{padding:18px 0;border-top:1px solid var(--current);display:grid;gap:14px}
+.sec:first-child{border-top:0}
+h2{font:700 17px var(--display);margin:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rl{min-width:0}.rl small{display:block;color:var(--mist);font-size:13px}
+.stepper{display:flex;align-items:center;gap:4px;flex:none}
+.sb{width:44px;height:44px;border-radius:14px;border:1px solid var(--current);background:var(--abyss);font-size:22px}
+.sv{width:58px;text-align:center;background:none;border:0;font:700 20px var(--display)}
+.unit{color:var(--mist);font-size:14px;margin-left:2px}
+.sw{width:54px;height:32px;border-radius:999px;border:0;background:var(--abyss);position:relative;flex:none;box-shadow:inset 0 0 0 1px var(--current)}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:var(--mist);transition:transform .15s}
+.sw[aria-checked=true]{background:var(--koi)}
+.sw[aria-checked=true]::after{transform:translateX(22px);background:var(--ink)}
+.btn{height:48px;border-radius:14px;border:1px solid var(--current);background:transparent;font-weight:600;width:100%}
+.btn.solid{background:var(--foam);color:var(--abyss);border-color:var(--foam)}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--abyss);border-radius:14px;padding:4px;gap:4px}
+.seg button{height:40px;border:0;border-radius:10px;background:none;color:var(--mist);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--current);color:var(--foam)}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.times div{background:var(--abyss);border-radius:14px;padding:10px 12px;color:var(--mist);font-size:13px}
+.times b{display:block;color:var(--foam);font:700 20px var(--display);font-variant-numeric:tabular-nums}
+.sync{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mist)}
+.sync .dot.ok{background:var(--sea)}.sync .dot.bad{background:var(--koi)}
+.slots{display:grid;gap:8px}.slot{display:flex;gap:8px}.slot input{flex:1;min-width:0;height:48px;border-radius:14px;border:1px solid var(--current);background:var(--abyss);text-align:center;font:700 20px var(--display)}
+.sheet button:disabled,.sheet input:disabled{opacity:.45;cursor:default}
+details{margin-top:16px;color:var(--mist);font-size:14px}
+#log{margin-top:8px;height:150px;overflow:auto;white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;background:var(--tide);border-radius:14px;padding:10px;color:var(--foam)}
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+  <h1>AutoFeeder</h1>
+  <div class="chip" id="chip" role="status"><span class="dot"></span><span id="chipText">Belum tersambung</span><button class="link" id="btnOff" hidden>Putus</button></div>
+</header>
+
+<div class="dial" id="dial">
+  <svg viewBox="0 0 300 300" aria-hidden="true">
+    <g class="ripples"><circle cx="150" cy="150" r="100"/><circle cx="150" cy="150" r="100"/><circle cx="150" cy="150" r="100"/></g>
+    <g id="ticks"></g>
+    <circle cx="150" cy="150" r="104" fill="none" stroke="#1E566D" stroke-width="10"/>
+    <circle id="prog" cx="150" cy="150" r="104" fill="none" stroke="#FF6A3D" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 150 150)"/>
+    <circle id="pellet" cx="150" cy="46" r="9" fill="#E3F1EE" stroke="#0A2230" stroke-width="3" visibility="hidden"/>
+  </svg>
+  <div class="center"><small id="dLabel">Alat belum tersambung</small><div class="big" id="dBig">--:--:--</div><small id="dSub"></small></div>
+</div>
+
+<button class="cta" id="btnMain">Sambung ke alat</button>
+<p class="hint" id="hint"></p>
+
+<div class="sheet" id="sheet">
+  <section class="sec">
+    <h2>Jadwal pakan</h2>
+    <div class="row"><div class="rl">Putaran tiap pakan<small>Satu putaran = satu putaran poros motor</small></div>
+      <div class="stepper" data-k="rot" data-s="0.5" data-min="0.5" data-max="20"><button class="sb" aria-label="Kurangi putaran">−</button><input class="sv" inputmode="decimal" aria-label="Putaran tiap pakan"><button class="sb" aria-label="Tambah putaran">+</button></div></div>
+    <div class="rl">Jam pakan<small>Alat memberi pakan tiap hari pada jam ini, maksimal 6</small></div>
+    <div class="slots" id="slots"></div>
+    <button class="btn" id="btnAdd">Tambah jam</button>
+    <div class="row"><div class="rl">Jadwal otomatis</div><button class="sw" id="sw" role="switch" aria-checked="true" aria-label="Jadwal otomatis"></button></div>
+    <button class="btn solid" id="btnSave">Simpan jadwal</button>
+  </section>
+  <section class="sec">
+    <h2>Jam</h2>
+    <div class="times"><div>Jam HP<b id="tPhone">--:--:--</b></div><div>Jam alat<b id="tDev">--:--:--</b></div></div>
+    <div class="sync"><span class="dot" id="syncDot"></span><span id="syncTxt">Jam alat belum terbaca</span></div>
+    <button class="btn" id="btnTime">Samakan jam alat dengan HP</button>
+  </section>
+  <section class="sec">
+    <h2>Arah putar motor</h2>
+    <div class="seg"><button id="d1" aria-pressed="false">Searah</button><button id="d0" aria-pressed="false">Berlawanan</button></div>
+  </section>
+</div>
+<details><summary>Log perangkat</summary><div id="log"></div></details>
+</main>
+
+<script>
+const SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const $=id=>document.getElementById(id),pad=n=>String(n).padStart(2,'0'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const S={on:false,feeding:false,rev:1,base:null,hold:0,dev:{rot:null,slots:null,auto:null,dir:null},d:{rot:1,slots:[],auto:true},edited:false,busy:false,bad:false};
+let dev=null,rx=null,queue=Promise.resolve(),buf='',feedT=null;
+const idr=n=>String(Math.round(n*100)/100).replace('.',',');
+const hms=ms=>{const s=Math.max(0,Math.floor(ms/1000));return pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60)};
+const clk=ms=>{const d=new Date(ms);return pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())+':'+pad(d.getUTCSeconds())};
+const phoneMs=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds(),d.getMilliseconds())};
+const stamp=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())};
+const parseStamp=t=>{const m=/(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)/.exec(t);return m?Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]):null};
+const devNow=()=>S.base?S.base.ms+performance.now()-S.base.at:null;
+
+// tanda pada roda pakan
+(()=>{let h='';for(let i=0;i<48;i++){const a=i*Math.PI/24,L=i%4?126:134,c=Math.cos(a),s=Math.sin(a);
+h+=`<line x1="${150+c*120}" y1="${150+s*120}" x2="${150+c*L}" y2="${150+s*L}" stroke="${i%4?'#1E566D':'#93B7BC'}" stroke-width="${i%4?2:2.5}" stroke-linecap="round"/>`}
+$('ticks').innerHTML=h})();
+
+function nextInfo(now){const sl=S.dev.slots||[];if(!sl.length)return null;const day=Math.floor(now/864e5)*864e5;let n=Infinity,p=-Infinity;
+ for(const t of sl){const m=+t.slice(0,2)*60+ +t.slice(3);for(const o of[-1,0,1]){const x=day+o*864e5+m*6e4;if(x>now){if(x<n)n=x}else if(x>p)p=x}}
+ return{next:n,prev:p}}
+function drawSlots(){const c=$('slots');c.innerHTML='';S.d.slots.forEach((t,i)=>{const r=document.createElement('div');r.className='slot';
+ const inp=document.createElement('input');inp.type='time';inp.value=t;inp.setAttribute('aria-label','Jam pakan '+(i+1));inp.onchange=()=>{S.d.slots[i]=inp.value;S.edited=true;render()};
+ const b=document.createElement('button');b.className='sb';b.textContent='×';b.setAttribute('aria-label','Hapus jam pakan '+(i+1));b.onclick=()=>{S.d.slots.splice(i,1);S.edited=true;drawSlots();render()};
+ r.append(inp,b);c.append(r)})}
+function log(t){const l=$('log');l.textContent+=t;l.scrollTop=l.scrollHeight}
+function send(cmd){queue=queue.then(async()=>{if(!rx)return;log('> '+cmd+'\n');await rx.writeValue(new TextEncoder().encode(cmd));await sleep(450)}).catch(e=>{log('Gagal kirim: '+e.message+'\n');$('hint').textContent='Perintah gagal terkirim. Cek sambungan.'})}
+
+function startFeed(rev){S.feeding=true;S.rev=rev;clearTimeout(feedT);feedT=setTimeout(endFeed,(rev*9+8)*1000);render()}
+function endFeed(){S.feeding=false;clearTimeout(feedT);render()}
+
+function onLine(l){let m;
+ if(m=l.match(/^Jam (?:alat|diset)\s*:\s*(.+)$/i)){const ms=parseStamp(m[1]);S.bad=ms==null;if(ms!=null)S.base={ms,at:performance.now()}}
+ if(m=l.match(/^Putaran\s*[:=]\s*([\d.]+)/i))S.dev.rot=+m[1];
+ if(m=l.match(/^Jadwal\s*:\s*(.*)$/i))S.dev.slots=(m[1].match(/\d\d:\d\d/g)||[]).sort();
+ if(m=l.match(/^Auto\s*[:=]?\s*(ON|OFF)/i)){S.dev.auto=m[1].toUpperCase()==='ON'}
+ if(m=l.match(/^Arah\s*[:=]?\s*([01])/i))S.dev.dir=+m[1];
+ if(/memberi pakan/i.test(l)){m=l.match(/([\d.]+) putaran/);startFeed(m?+m[1]:(S.dev.rot||1))}
+ if(/^Selesai/i.test(l))endFeed();
+ if(!S.edited&&performance.now()>S.hold){for(const k of['rot','auto'])if(S.dev[k]!=null)S.d[k]=S.dev[k];if(S.dev.slots){S.d.slots=[...S.dev.slots];drawSlots()}}
+ render()}
+
+async function connect(){
+ try{S.busy=true;render();
+  dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'AutoFeeder'}],optionalServices:[SVC]});
+  dev.addEventListener('gattserverdisconnected',()=>{rx=null;S.on=false;S.base=null;S.next=null;S.feeding=false;buf='';log('Terputus\n');render()});
+  const sv=await(await dev.gatt.connect()).getPrimaryService(SVC);
+  rx=await sv.getCharacteristic(RX);const tx=await sv.getCharacteristic(TX);
+  tx.addEventListener('characteristicvaluechanged',e=>{const t=new TextDecoder().decode(e.target.value);log(t);buf+=t;let i;while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(l)onLine(l)}});
+  await tx.startNotifications();S.on=true;S.busy=false;log('Tersambung\n');send('STATUS');render();
+ }catch(e){S.busy=false;S.on=false;log('Gagal sambung: '+e.message+'\n');render();$('hint').textContent='Gagal menyambung. Nyalakan Bluetooth dan Lokasi HP, lalu coba lagi.'}}
+
+function render(){
+ const ok=!!navigator.bluetooth,now=devNow(),p=phoneMs();
+ $('chip').className='chip'+(S.on?' on':'');$('chipText').textContent=S.busy?'Menyambung…':S.on?'Tersambung':'Belum tersambung';$('btnOff').hidden=!S.on;
+ $('dial').classList.toggle('feeding',S.feeding);
+ let lab,big,sub='',prog=0,show=false;const ni=now==null?null:nextInfo(now);
+ if(!S.on){lab='Alat belum tersambung';big='--:--:--'}
+ else if(S.feeding){lab='Memberi pakan';big='Memutar';sub=idr(S.rev)+' putaran'}
+ else if(now==null){lab='Membaca jam alat…';big='--:--:--'}
+ else if(S.dev.auto===false){lab='Jadwal otomatis mati';big='Manual';sub='Pakan lewat tombol saja'}
+ else if(!ni){lab='Belum ada jam pakan';big='--:--:--';sub='Tambah jam di bawah'}
+ else{const r=ni.next-now;lab='Pakan berikutnya dalam';big=hms(r);sub='pukul '+clk(ni.next).slice(0,5);prog=Math.min(1,Math.max(0,1-r/(ni.next-ni.prev)));show=true}
+ $('dLabel').textContent=lab;$('dBig').textContent=big;$('dSub').textContent=sub;
+ const pr=$('prog');pr.setAttribute('stroke-dasharray',prog*100+' 100');pr.setAttribute('stroke-opacity',prog>0?1:0);
+ const pe=$('pellet'),a=prog*2*Math.PI-Math.PI/2;pe.setAttribute('cx',150+104*Math.cos(a));pe.setAttribute('cy',150+104*Math.sin(a));pe.setAttribute('visibility',show&&prog>0?'visible':'hidden');
+ const m=$('btnMain');
+ if(!ok){m.textContent='Buka di Chrome Android';m.disabled=true;$('hint').textContent='Browser ini tidak mendukung Bluetooth web.'}
+ else{m.disabled=S.busy||S.feeding;m.textContent=S.feeding?'Memberi pakan…':S.on?'Beri pakan sekarang':S.busy?'Menyambung…':'Sambung ke alat';
+  if(S.on&&!S.feeding)$('hint').textContent='Sebanyak '+idr(S.dev.rot??S.d.rot)+' putaran';
+  else if(!S.on&&!S.busy&&!$('hint').dataset.keep)$('hint').textContent='Nyalakan Bluetooth HP, lalu pilih AutoFeeder'}
+ document.querySelectorAll('.stepper').forEach(s=>{const i=s.querySelector('input');if(document.activeElement!==i)i.value=idr(S.d[s.dataset.k]).replace(',','.')});
+ $('sw').setAttribute('aria-checked',S.d.auto);
+ $('btnSave').disabled=!S.on||!S.edited;
+ document.querySelectorAll('#sheet button,#sheet input').forEach(e=>{if(e.id!=='btnSave')e.disabled=!S.on});$('btnAdd').disabled=!S.on||S.d.slots.length>=6;
+ $('d1').setAttribute('aria-pressed',S.dev.dir===1);$('d0').setAttribute('aria-pressed',S.dev.dir===0);
+ $('tPhone').textContent=clk(p);$('tDev').textContent=now==null?'--:--:--':clk(now);
+ const dd=$('syncDot'),tx=$('syncTxt');
+ if(S.bad){dd.className='dot bad';tx.textContent='RTC tidak terbaca, cek kabel SDA dan SCL'}
+ else if(now==null){dd.className='dot';tx.textContent='Jam alat belum terbaca'}
+ else{const d=Math.abs(Math.round((now-p)/1000));if(d<=5){dd.className='dot ok';tx.textContent='Sudah sinkron'}else{dd.className='dot bad';tx.textContent='Selisih '+(d<60?d+' detik':d<3600?Math.floor(d/60)+' menit '+d%60+' detik':Math.floor(d/3600)+' jam '+Math.floor(d%3600/60)+' menit')}}
+}
+
+$('btnMain').onclick=()=>{if(!S.on){delete $('hint').dataset.keep;connect()}else if(!S.feeding){const r=S.dev.rot??S.d.rot;send('FEED '+r);startFeed(r)}};
+$('btnOff').onclick=()=>dev&&dev.gatt.connected&&dev.gatt.disconnect();
+document.querySelectorAll('.stepper').forEach(s=>{const k=s.dataset.k,st=+s.dataset.s,mn=+s.dataset.min,mx=+s.dataset.max,i=s.querySelector('input'),b=s.querySelectorAll('button');
+ const set=v=>{v=Math.min(mx,Math.max(mn,Math.round(v*10)/10));S.d[k]=v;S.edited=true;render()};
+ b[0].onclick=()=>set(S.d[k]-st);b[1].onclick=()=>set(S.d[k]+st);
+ i.onchange=()=>{const v=parseFloat(i.value.replace(',','.'));set(isNaN(v)?S.d[k]:v)}});
+$('sw').onclick=()=>{S.d.auto=!S.d.auto;S.edited=true;render()};
+$('btnAdd').onclick=()=>{if(S.d.slots.length<6){S.d.slots.push('12:00');S.edited=true;drawSlots();render()}};
+$('btnSave').onclick=()=>{S.d.slots=[...new Set(S.d.slots.filter(Boolean))].sort();send('ROT '+S.d.rot);send('CLR');S.d.slots.forEach((t,i)=>send('SLOT '+(i+1)+' '+t));send('AUTO '+(S.d.auto?1:0));send('STATUS');S.hold=performance.now()+(S.d.slots.length+2)*450;S.edited=false;drawSlots();$('hint').textContent='Jadwal disimpan';render()};
+$('btnTime').onclick=()=>{send('T '+stamp());send('STATUS')};
+$('d1').onclick=()=>{send('DIR 1');S.dev.dir=1;render()};
+$('d0').onclick=()=>{send('DIR 0');S.dev.dir=0;render()};
+drawSlots();setInterval(render,250);render();
+</script>
+</body>
+</html>
